@@ -1,43 +1,68 @@
-option(ENABLE_UNITY "Enable Unity builds of projects" OFF)
+option(
+    ENABLE_UNITY
+    "Enable Unity builds of projects"
+    OFF)
+
+option(
+    ENABLE_AVX2
+    "Enable AVX2 vector instructions"
+    ON
+)
+
+option(
+    ENABLE_LTO
+    "Enable link-time optimization"
+    OFF
+)
 
 if (MSVC)
-    # Force MSVC to conform to the standard
-    # https://devblogs.microsoft.com/cppblog/
-    # msvc-now-correctly-reports-__cplusplus/
-    add_compile_options(/Zc:__cplusplus)
-    add_compile_options(/Zc:alignedNew)
-    add_compile_options(/bigobj)
-    add_compile_options(/MP)
-    add_compile_options(/diagnostics:caret /FC)
+    if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+        # Microsoft cl.exe only.
 
-    option(
-        ENABLE_AVX2
-        "Enable AVX2 vector instructions"
-        ON)
-
-    option(
-        ENABLE_LTO
-        "Enable link-time optimization"
-        OFF)
-
-    if (ENABLE_AVX2)
-        # Add AVX2 to all configs except Debug.
-        add_compile_options("$<$<NOT:$<CONFIG:Debug>>:/arch:AVX2>")
+        # Force MSVC to conform to the standard
+        # https://devblogs.microsoft.com/cppblog/
+        # msvc-now-correctly-reports-__cplusplus/
+        add_compile_options(
+            /Zc:__cplusplus
+            /Zc:alignedNew
+            /bigobj
+            /diagnostics:caret
+            /FC
+        )
+    elseif (CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        # clang-cl.exe
+        add_compile_options(
+            -fdiagnostics-absolute-paths
+        )
     endif ()
 
-    if (ENABLE_LTO)
-        # Add LTO to release builds only.
-        add_compile_options("$<$<CONFIG:Release>:/GL>")
-        add_link_options("$<$<CONFIG:Release>:/LTCG>")
+    # Both cl.exe and clang-cl.exe support /arch:AVX2.
+    if (ENABLE_AVX2)
+        add_compile_options(
+            "$<$<NOT:$<CONFIG:Debug>>:/arch:AVX2>"
+        )
     endif ()
 
     # Makes static libraries by default.
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-    set(CMAKE_CXX_FLAGS_DEBUG "/MTd /Od /Zi /DDEBUG")
-    set(CMAKE_CXX_FLAGS_RELEASE "/MT /DNDEBUG /O2")
-    set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "/MT /DNDEBUG /O2")
-    set(CMAKE_CXX_FLAGS_MINSIZEREL "/MT /DNDEBUG /O2")
 endif ()
+
+
+if (ENABLE_LTO)
+    include(CheckIPOSupported)
+
+    check_ipo_supported(
+        RESULT ltoSupported
+        OUTPUT ltoError
+    )
+
+    if (NOT ltoSupported)
+        message(FATAL_ERROR "LTO unavailable: ${ltoError}")
+    endif ()
+
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)
+endif ()
+
 
 if (${CMAKE_CXX_COMPILER_ID} MATCHES ".*Clang")
     option(
