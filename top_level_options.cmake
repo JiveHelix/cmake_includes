@@ -4,12 +4,6 @@ option(
     OFF)
 
 option(
-    ENABLE_AVX2
-    "Enable AVX2 vector instructions"
-    ON
-)
-
-option(
     ENABLE_LTO
     "Enable link-time optimization"
     OFF
@@ -33,13 +27,6 @@ if (MSVC)
         # clang-cl.exe
         add_compile_options(
             -fdiagnostics-absolute-paths
-        )
-    endif ()
-
-    # Both cl.exe and clang-cl.exe support /arch:AVX2.
-    if (ENABLE_AVX2)
-        add_compile_options(
-            "$<$<NOT:$<CONFIG:Debug>>:/arch:AVX2>"
         )
     endif ()
 
